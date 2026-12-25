@@ -21,3 +21,17 @@ a certifier name and certificate photo are provided; otherwise it is labelled
 Map data © OpenStreetMap contributors, available under the
 [Open Database License (ODbL)](https://www.openstreetmap.org/copyright).
 Tiles © OpenStreetMap contributors. Built with Leaflet.
+
+## Categories
+
+Seven agreed categories (halal food, mosque/prayer, toilets & baby change,
+nursing/parent room, kids play, halal groceries, family hotel) plus
+**✨ Other family place** for places that fit none of them. "Other" places
+still need clear family relevance: contributors tick the generic amenities
+they saw and/or explain what makes the place family-friendly, and may
+suggest a new category name. Suggestions are stored with the contribution
+(JSON export included) for taxonomy learning — they do not create a category
+instantly. Moderation can reclassify a place, and a suggested category can
+graduate into the agreed list when many places cluster under it. Places whose
+OpenStreetMap type doesn't fit the taxonomy fall back to the generic
+"Other" questionnaire instead of being forced into wrong questions.

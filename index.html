@@ -56,7 +56,7 @@ ul.rules{margin:6px 0;padding-left:20px;font-size:14px;line-height:1.5}
 
 <div class="panel" id="guidePanel">
   <h2>How contributions &amp; verification work</h2>
-  <p class="hint">Fixed categories only — no free-form listings, no free-text reviews. Every place is structured data: category + amenity checklist, so families can filter by what they actually need.</p>
+  <p class="hint">Seven agreed categories, plus <b>✨ Other family place</b> for places that fit none of them — no free-form listings. Every place is structured data: category + amenity checklist, so families can filter by what they actually need.</p>
   <h3>Trust states</h3>
   <ul class="rules">
     <li><span class="badge b-osm">OpenStreetMap</span> seeded from OSM. “Halal-tagged” there is a contributor tag, <b>not</b> certification.</li>
@@ -71,6 +71,7 @@ ul.rules{margin:6px 0;padding-left:20px;font-size:14px;line-height:1.5}
     <li>No business self-promotion: owners must use a Verified Business listing instead of adding their own place as a “user”.</li>
     <li>Women’s facilities: only report what is signposted/public — no photos inside prayer or nursing rooms, ever.</li>
     <li>Wrong info? Use “Report incorrect info” on the place — reports queue for moderation.</li>
+    <li><b>Other family place</b> still needs clear family relevance (prayer, toilets, baby-change, nursing, kids, halal nearby…). Tell us what makes it family-friendly, and optionally suggest a new category name. Suggestions don’t create a category instantly — moderation can reclassify a place, and a suggested category can graduate into the agreed list when many places cluster under it.</li>
   </ul>
   <p class="hint"><b>Prototype honesty:</b> contributions are saved only in this browser (localStorage). There is no server, no account, and photos are previewed locally, not uploaded. Export JSON to keep/port your data to the future backend. <b>Location privacy:</b> in this prototype your location stays on this device and is never uploaded; only answers you submit are saved locally.</p>
 </div>
@@ -80,8 +81,15 @@ ul.rules{margin:6px 0;padding-left:20px;font-size:14px;line-height:1.5}
   <p class="hint" id="pinHint">Step 1: tap the map to drop the pin, or use your location. Step 2: fill the structured form.</p>
   <div class="row"><button class="btn secondary" id="geoBtn" type="button">📍 Use my location</button><span class="hint" id="coordOut">No pin yet</span></div>
   <form id="addForm" novalidate>
-    <label>Category * (fixed list)</label>
+    <label>Category * (agreed list — pick “None of these / Other” if none fits)</label>
     <select id="fCat" required></select>
+    <div id="otherBox" style="display:none">
+      <label>What makes it family-friendly? * (or tick an amenity below)</label>
+      <textarea id="fFamilyNote" rows="2" placeholder="e.g. Museum with a prayer room, parent room and free kids’ corner"></textarea>
+      <label>Suggest a new category (optional)</label>
+      <input id="fSuggestCat" placeholder="e.g. Museum / attraction">
+      <p class="hint">Your suggestion is stored with the place for taxonomy learning — it does not create a category instantly. Moderation may reclassify it, and a category can graduate when many suggestions cluster.</p>
+    </div>
     <label>Place name (English) *</label>
     <input id="fName" placeholder="e.g. Parent room, Mall of Qatar" required>
     <label>Place name (Arabic, optional)</label>
@@ -131,7 +139,8 @@ const TAXONOMY={
  nursing:{label:"🤱 Nursing / parent room",color:"#0891b2",osmCats:["baby"],amenities:["Lockable door","Comfortable chair","Sink","Power outlet","Baby-change table","Stroller access","Microwave / bottle warmer","Curtain / privacy screen"]},
  kids_play:{label:"🧒 Kids play",color:"#db2777",osmCats:["play"],amenities:["Shaded","Fenced / enclosed","Toddler area (under 3)","Seating for parents","Toilets nearby","Baby change nearby","Free entry","Indoor / air-conditioned"]},
  halal_groceries:{label:"🛒 Halal groceries",color:"#9333ea",osmCats:["shop"],amenities:["Halal butcher counter","Certificate/logo seen on site","Imported halal brands","Baby food / nappies","Prayer space nearby","Parking"]},
- family_hotel:{label:"🏨 Family hotel",color:"#7c3aed",osmCats:[],amenities:["Alcohol-free property","Halal breakfast","Prayer mat / qibla in room","Family rooms (5+)","Kids club","Women-only pool hours","Baby cot available","Mosque nearby"]}
+ family_hotel:{label:"🏨 Family hotel",color:"#7c3aed",osmCats:[],amenities:["Alcohol-free property","Halal breakfast","Prayer mat / qibla in room","Family rooms (5+)","Kids club","Women-only pool hours","Baby cot available","Mosque nearby"]},
+ other:{label:"✨ Other family place",color:"#64748b",osmCats:[],amenities:["Prayer space nearby","Toilets","Baby change","Nursing / parent space","Kids welcome / play space","Halal food nearby","Stroller access","Family seating","Free entry"]}
 };
 const LS_KEY="baraka_contributions_v1", LS_CONF="baraka_confirmations_v1", LS_REP="baraka_reports_v1";
 const EXAMPLES=[
@@ -154,7 +163,8 @@ const MICRO={
  nursing:[["Lockable door","Does the door lock?"],["Comfortable chair","Is there a comfortable chair?"],["Sink","Is there a sink?"],["Baby-change table","Is there a baby-change table?"],["Stroller access","Can a stroller get in easily?"]],
  kids_play:[["Shaded","Is the play area shaded?"],["Fenced / enclosed","Is it fenced or enclosed?"],["Toddler area (under 3)","Is there a toddler area (under 3)?"],["Toilets nearby","Are toilets nearby?"],["Baby change nearby","Is baby change nearby?"]],
  halal_groceries:[["Halal butcher counter","Is there a halal butcher counter?"],["Certificate/logo seen on site","Did you see a halal certificate or logo?"],["Baby food / nappies","Do they sell baby food or nappies?"],["Prayer space nearby","Is there a prayer space nearby?"],["Parking","Is parking available?"]],
- family_hotel:[["Halal breakfast","Is halal breakfast available?"],["Prayer mat / qibla in room","Is there a prayer mat or qibla marker in the room?"],["Alcohol-free property","Is the property alcohol-free?"],["Kids club","Is there a kids club?"],["Baby cot available","Can you get a baby cot?"]]
+ family_hotel:[["Halal breakfast","Is halal breakfast available?"],["Prayer mat / qibla in room","Is there a prayer mat or qibla marker in the room?"],["Alcohol-free property","Is the property alcohol-free?"],["Kids club","Is there a kids club?"],["Baby cot available","Can you get a baby cot?"]],
+ other:[["Prayer space nearby","Is there a prayer space nearby?"],["Toilets","Are toilets available?"],["Baby change","Is there a baby-change table?"],["Nursing / parent space","Is there a nursing or parent space?"],["Kids welcome / play space","Are kids welcome, with space to play?"]]
 };
 function statusOf(c){return c.confirmations>=2?"confirmed":"pending"}
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
@@ -177,9 +187,10 @@ let active=new Set(Object.keys(TAXONOMY));
 let draftPin=null, draftLatLng=null, adding=false;
 
 function allCommunity(){return EXAMPLES.concat(contributions)}
+function osmCatKey(p){return Object.keys(TAXONOMY).find(k=>TAXONOMY[k].osmCats.includes(p.cat))||"other"}
 function counts(cat){
   const t=TAXONOMY[cat];
-  const osm=POIS.filter(p=>t.osmCats.includes(p.cat)).length;
+  const osm=POIS.filter(p=>osmCatKey(p)===cat).length;
   const com=allCommunity().filter(c=>c.cat===cat).length;
   return {osm,com,total:osm+com};
 }
@@ -199,7 +210,7 @@ function badgeHTML(c){
   return h;
 }
 function showCommunityDetail(c){
-  const t=TAXONOMY[c.cat];const d=document.getElementById("detailPanel");
+  const t=TAXONOMY[c.cat]||TAXONOMY.other;const d=document.getElementById("detailPanel");
   const halalLine=(c.cat==="halal_food"||c.cat==="halal_groceries")
     ?(c.certSeen&&c.certifier?'<br>Halal certificate seen — certifier: <b>'+esc(c.certifier)+'</b>'+(c.hasPhoto?" (photo provided, awaiting moderator check)":"")
       :'<br><b>Halal status not verified</b> — no certificate evidence yet.'):"";
@@ -207,6 +218,8 @@ function showCommunityDetail(c){
     +badgeHTML(c)
     +'<div class="detail-amen">'+(c.amenities&&c.amenities.length?"✔ "+c.amenities.map(esc).join("<br>✔ "):"No amenities ticked.")
     +(c.hours?"<br>🕐 "+esc(c.hours):"")+halalLine
+    +(c.familyNote?"<br>✨ <b>Why family-friendly:</b> "+esc(c.familyNote):"")
+    +(c.suggestedCategory?"<br><small>Suggested category: "+esc(c.suggestedCategory)+" (pending taxonomy review)</small>":"")
     +"<br><small>Added "+esc(c.created||"")+(c.contributor?" by "+esc(c.contributor):"")+" · "+c.confirmations+" confirmation(s)</small></div>"
     +checkinSummary(placeKeyFor({community:c}))+'<div class="row"><button class="btn" id="confirmBtn" '+(myConfirmations[c.id]?"disabled":"")+">"+(myConfirmations[c.id]?"✓ You confirmed this":"✔ Confirm this place")+"</button>"
     +'<button class="btn warn" id="reportBtn">⚠ Report incorrect info</button>'
@@ -232,8 +245,8 @@ function render(){
   layer.clearLayers();let shown=0;const listRows=[];
   // OSM POIs
   POIS.forEach(p=>{
-    const catKey=Object.keys(TAXONOMY).find(k=>TAXONOMY[k].osmCats.includes(p.cat));
-    if(!catKey||!active.has(catKey)||!p.name.toLowerCase().includes(q))return;
+    const catKey=osmCatKey(p);
+    if(!active.has(catKey)||!p.name.toLowerCase().includes(q))return;
     shown++;const t=TAXONOMY[catKey];
     const tags=Object.entries(p.tags).map(([k,v])=>esc(k)+": "+esc(v)).join("<br>");
     const m=L.circleMarker([p.lat,p.lon],{radius:7,color:t.color,fillColor:t.color,fillOpacity:.85})
@@ -243,8 +256,9 @@ function render(){
   });
   // Community contributions
   allCommunity().forEach(c=>{
-    if(!active.has(c.cat)||!c.name.toLowerCase().includes(q))return;
-    shown++;const t=TAXONOMY[c.cat];const st=statusOf(c);
+    const catKey=TAXONOMY[c.cat]?c.cat:"other";
+    if(!active.has(catKey)||!c.name.toLowerCase().includes(q))return;
+    shown++;const t=TAXONOMY[catKey];const st=statusOf(c);
     const icon=L.divIcon({className:"",html:'<div class="'+(st==="pending"?"pin-pending":"pin-community")+'" style="'+(st==="confirmed"?"background:"+t.color:"")+'">'+t.label.split(" ")[0]+"</div>",iconSize:[20,20],iconAnchor:[10,10]});
     const m=L.marker([c.lat,c.lon],{icon}).on("click",()=>showCommunityDetail(c));
     m.bindTooltip(c.name+" — "+(st==="confirmed"?"Community-confirmed":"Pending verification"));
@@ -265,10 +279,11 @@ document.getElementById("q").addEventListener("input",render);
 const addPanel=document.getElementById("addPanel"), guidePanel=document.getElementById("guidePanel");
 document.getElementById("guideBtn").onclick=()=>guidePanel.classList.toggle("open");
 const fCat=document.getElementById("fCat");
-Object.entries(TAXONOMY).forEach(([k,v])=>{const o=document.createElement("option");o.value=k;o.textContent=v.label;fCat.appendChild(o)});
+Object.entries(TAXONOMY).forEach(([k,v])=>{const o=document.createElement("option");o.value=k;o.textContent=(k==="other"?"✨ None of these / Other family place":v.label);fCat.appendChild(o)});
 function refreshAmenities(){
   const cat=fCat.value;
   document.getElementById("halalBox").style.display=(cat==="halal_food"||cat==="halal_groceries")?"block":"none";
+  document.getElementById("otherBox").style.display=(cat==="other")?"block":"none";
   document.getElementById("amenBox").innerHTML=TAXONOMY[cat].amenities.map(a=>'<label><input type="checkbox" value="'+esc(a)+'"> '+esc(a)+"</label>").join("");
 }
 fCat.addEventListener("change",refreshAmenities);refreshAmenities();
@@ -307,11 +322,14 @@ document.getElementById("addForm").addEventListener("submit",e=>{
   if((cat==="halal_food"||cat==="halal_groceries")&&certSeen&&!certifier){err.textContent="You ticked “certificate seen” — name the certifier, or untick it. Halal is never claimed without a certifier.";return}
   if((cat==="halal_food"||cat==="halal_groceries")&&certSeen&&!hasPhoto){err.textContent="Certified claim needs a certificate photo. Add the photo, or untick “certificate seen” and it will list as not verified.";return}
   const amenities=[...document.querySelectorAll("#amenBox input:checked")].map(i=>i.value);
+  const familyNote=document.getElementById("fFamilyNote").value.trim();
+  const suggestedCategory=document.getElementById("fSuggestCat").value.trim();
+  if(cat==="other"&&!amenities.length&&!familyNote){err.textContent="“Other” places still need family relevance: tick an amenity you saw, or explain what makes it family-friendly.";return}
   const c={id:"c"+Date.now(),name,nameAr:document.getElementById("fNameAr").value.trim(),cat,
     lat:+draftLatLng.lat.toFixed(6),lon:+draftLatLng.lng.toFixed(6),amenities,
     hours:document.getElementById("fHours").value.trim(),
     contributor:document.getElementById("fContributor").value.trim(),
-    certifier,certSeen,hasPhoto,confirmations:0,created:new Date().toISOString().slice(0,10)};
+    certifier,certSeen,hasPhoto,familyNote:(cat==="other"?familyNote:""),suggestedCategory:(cat==="other"?suggestedCategory:""),confirmations:0,created:new Date().toISOString().slice(0,10)};
   contributions.push(c);saveJSON(LS_KEY,contributions);
   adding=false;addPanel.classList.remove("open");
   if(draftPin){map.removeLayer(draftPin);draftPin=null;draftLatLng=null}
@@ -353,7 +371,7 @@ promptToggle.onchange=()=>{promptPrefs.enabled=promptToggle.checked;savePrefs();
 function distM(a,b,c,d){const R=6371000,x=(c-a)*Math.PI/180,y=(d-b)*Math.PI/180;const h=Math.sin(x/2)**2+Math.cos(a*Math.PI/180)*Math.cos(c*Math.PI/180)*Math.sin(y/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
 function nearestPlace(lat,lon){
  let best=null;
- POIS.forEach(p=>{const cat=Object.keys(TAXONOMY).find(k=>TAXONOMY[k].osmCats.includes(p.cat));if(!cat)return;const d=distM(lat,lon,p.lat,p.lon);if(!best||d<best.d)best={d,name:p.name,cat,lat:p.lat,lon:p.lon,osm:p.osm}});
+ POIS.forEach(p=>{const cat=osmCatKey(p);const d=distM(lat,lon,p.lat,p.lon);if(!best||d<best.d)best={d,name:p.name,cat,lat:p.lat,lon:p.lon,osm:p.osm}});
  allCommunity().forEach(c=>{const d=distM(lat,lon,c.lat,c.lon);if(!best||d<best.d)best={d,name:c.name,cat:c.cat,lat:c.lat,lon:c.lon,community:c}});
  return best&&best.d<=150?best:null;
 }
@@ -389,7 +407,7 @@ function wireSkip(key){
  document.getElementById("ckNever").onclick=()=>snooze(key,true);
 }
 function renderCheckinIntro(){
- const st=checkinState,t=TAXONOMY[st.place.cat];
+ const st=checkinState,t=TAXONOMY[st.place.cat]||TAXONOMY.other;
  card.innerHTML='<h2>📍 You\'re at/near '+esc(st.place.name)+'</h2><p>'+t.label+' · 30 seconds to help other families?</p><p class="hint">Answer only what you can see. “Not sure” is a good answer.</p><div class="row"><button class="btn" id="ckStart">Start · 5 questions</button></div>'+skipButtons(st.key);
  card.classList.add("open");wireSkip(st.key);
  document.getElementById("ckStart").onclick=renderQuestion;
@@ -398,18 +416,22 @@ function renderUnknownIntro(){
  const st=checkinState;
  card.innerHTML='<h2>📍 What is this place?</h2><p class="hint">It is not logged in Noor yet. 30 seconds to help other families?</p>'
  +'<label>Place name *</label><input id="ckName" value="'+esc(st.place.name||"")+'" placeholder="e.g. Parent room, Mall of Qatar">'
- +'<label>Category *</label><select id="ckCat">'+Object.entries(TAXONOMY).map(([k,v])=>'<option value="'+k+'"'+(k===st.place.cat?' selected':'')+'>'+v.label+'</option>').join("")+'</select>'
+ +'<label>Category *</label><select id="ckCat">'+Object.entries(TAXONOMY).map(([k,v])=>'<option value="'+k+'"'+(k===st.place.cat?' selected':'')+'>'+(k==='other'?'✨ None of these / Other family place':v.label)+'</option>').join("")+'</select>'
+ +'<div id="ckSuggestWrap" style="display:'+(st.place.cat==='other'?'block':'none')+'"><label>Suggest a new category (optional)</label><input id="ckSuggest" placeholder="e.g. Museum / attraction"><p class="hint">Stored for taxonomy learning — it does not create a category instantly.</p></div>'
  +'<div class="err" id="ckErr"></div><div class="row"><button class="btn" id="ckStart">Continue</button></div>'+skipButtons(st.key);
  card.classList.add("open");wireSkip(st.key);
+ document.getElementById("ckCat").onchange=e=>{document.getElementById("ckSuggestWrap").style.display=(e.target.value==="other")?"block":"none"};
  document.getElementById("ckStart").onclick=()=>{
    const name=document.getElementById("ckName").value.trim();
    if(!name){document.getElementById("ckErr").textContent="Please add the place name.";return}
-   st.place.name=name;st.place.cat=document.getElementById("ckCat").value;renderQuestion();
+   st.place.name=name;st.place.cat=document.getElementById("ckCat").value;
+   st.suggestedCategory=(st.place.cat==="other")?document.getElementById("ckSuggest").value.trim():"";
+   renderQuestion();
  };
 }
 function renderQuestion(){
- const st=checkinState,qs=MICRO[st.place.cat];
- if(st.idx>=qs.length)return finishCheckin();
+ const st=checkinState,qs=MICRO[st.place.cat]||MICRO.other;
+ if(st.idx>=qs.length){if((!TAXONOMY[st.place.cat]||st.place.cat==="other")&&!st.otherNoteDone)return renderOtherNote();return finishCheckin()}
  const [amenity,q]=qs[st.idx];
  card.innerHTML='<div class="dots">'+qs.map((_,i)=>i<st.idx?"●":i===st.idx?"◉":"○").join("")+'</div>'
  +'<p class="hint">'+esc(st.place.name)+' · question '+(st.idx+1)+' of '+qs.length+'</p>'
@@ -421,15 +443,26 @@ function renderQuestion(){
  const back=document.getElementById("ckBack");if(back)back.onclick=()=>{st.idx--;renderQuestion()};
  document.getElementById("ckNotNow").onclick=()=>snooze(st.key,false);
 }
+function renderOtherNote(){
+ const st=checkinState;
+ card.innerHTML='<h2>✨ What makes it family-friendly?</h2><p class="hint">Optional, one line — this is what helps other families, and helps moderation reclassify it later.</p>'
+ +'<textarea id="ckFamilyNote" rows="2" placeholder="e.g. Prayer room by the entrance, parent room on level 1"></textarea>'
+ +(st.suggestedCategory?"":'<label>Suggest a new category (optional)</label><input id="ckSuggest2" placeholder="e.g. Museum / attraction">')
+ +'<div class="row"><button class="btn" id="ckFinish">Finish</button><button class="btn secondary" id="ckSkipNote">Skip</button></div>';
+ card.classList.add("open");
+ const done=save=>{if(save){st.familyNote=document.getElementById("ckFamilyNote").value.trim();const sg=document.getElementById("ckSuggest2");if(sg&&sg.value.trim())st.suggestedCategory=sg.value.trim()}st.otherNoteDone=true;finishCheckin()};
+ document.getElementById("ckFinish").onclick=()=>done(true);
+ document.getElementById("ckSkipNote").onclick=()=>done(false);
+}
 function finishCheckin(){
  const st=checkinState;let place=st.place;
  if(place.unknown){
    const existing=contributions.find(x=>x.name.toLowerCase()===place.name.toLowerCase()&&distM(st.lat,st.lon,x.lat,x.lon)<=150);
-   if(existing){Object.entries(st.answers).forEach(([a,v])=>{if(v==="yes"&&!existing.amenities.includes(a))existing.amenities.push(a)});saveJSON(LS_KEY,contributions);place={name:existing.name,cat:existing.cat,lat:existing.lat,lon:existing.lon,community:existing};st.key=placeKeyFor(place);}
+   if(existing){Object.entries(st.answers).forEach(([a,v])=>{if(v==="yes"&&!existing.amenities.includes(a))existing.amenities.push(a)});if(st.familyNote&&!existing.familyNote)existing.familyNote=st.familyNote;if(st.suggestedCategory&&!existing.suggestedCategory)existing.suggestedCategory=st.suggestedCategory;saveJSON(LS_KEY,contributions);place={name:existing.name,cat:existing.cat,lat:existing.lat,lon:existing.lon,community:existing};st.key=placeKeyFor(place);}
    else{
    const c={id:"c"+Date.now(),name:place.name,nameAr:"",cat:place.cat,lat:+st.lat.toFixed(6),lon:+st.lon.toFixed(6),
      amenities:Object.entries(st.answers).filter(([,v])=>v==="yes").map(([a])=>a),hours:"",contributor:"Check-in",
-     certifier:"",certSeen:false,hasPhoto:false,confirmations:1,created:new Date().toISOString().slice(0,10)};
+     certifier:"",certSeen:false,hasPhoto:false,familyNote:st.familyNote||"",suggestedCategory:st.suggestedCategory||"",confirmations:1,created:new Date().toISOString().slice(0,10)};
    contributions.push(c);saveJSON(LS_KEY,contributions);place={name:c.name,cat:c.cat,lat:c.lat,lon:c.lon,community:c};st.key=placeKeyFor(place);}
  }else if(place.community&&!place.community.example){
    const c=contributions.find(x=>x.id===place.community.id);
@@ -437,7 +470,7 @@ function finishCheckin(){
      if(!myConfirmations[c.id]){myConfirmations[c.id]=true;saveJSON(LS_CONF,myConfirmations);c.confirmations=(c.confirmations||0)+1}
      saveJSON(LS_KEY,contributions);place.community=c;}
  }
- checkins.push({id:"k"+Date.now(),placeKey:st.key,placeName:place.name,cat:place.cat,lat:place.lat,lon:place.lon,answers:st.answers,at:new Date().toISOString()});
+ checkins.push({id:"k"+Date.now(),placeKey:st.key,placeName:place.name,cat:place.cat,lat:place.lat,lon:place.lon,answers:st.answers,familyNote:st.familyNote||"",suggestedCategory:st.suggestedCategory||"",at:new Date().toISOString()});
  saveJSON(LS_CHECK,checkins);render();
  card.innerHTML='<h2>🤲 Shukran!</h2><p>Your answers now help other families at <b>'+esc(place.name)+'</b>.</p>'+checkinSummary(st.key)
  +'<div class="row"><button class="btn" id="ckDone">Done</button></div><p class="hint">Saved on this device only in the prototype. Export JSON includes your check-in answers.</p>';
