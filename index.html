@@ -36,7 +36,9 @@ label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
 .pin-community{border-radius:50%;width:20px;height:20px;display:flex;align-items:center;justify-content:center;font-size:12px;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
 ul.rules{margin:6px 0;padding-left:20px;font-size:14px;line-height:1.5}
 .detail-amen{font-size:14px;line-height:1.6}
-@media(min-width:700px){.amen{grid-template-columns:1fr 1fr 1fr}}
+#checkinCard{display:none;position:fixed;left:10px;right:10px;bottom:10px;z-index:1200;background:#fff;border:2px solid #0b5d4e;border-radius:16px;box-shadow:0 8px 30px rgba(0,0,0,.28);padding:16px;max-height:82vh;overflow:auto}
+#checkinCard.open{display:block}#checkinCard h2{margin:0 0 6px;font-size:19px}.dots{font-size:18px;letter-spacing:3px;color:#0b5d4e}.answerRow{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:14px}.answerRow .btn{padding:14px 6px}.microQ{font-size:19px;font-weight:700;line-height:1.35;margin:10px 0}.toggleWrap{display:flex;gap:7px;align-items:center;font-size:14px}.toggleWrap input{width:auto}
+@media(min-width:700px){#checkinCard{left:auto;width:460px}} @media(min-width:700px){.amen{grid-template-columns:1fr 1fr 1fr}}
 </style></head>
 <body>
 <header><h1>🕌 Noor Family Map — Doha</h1>
@@ -44,6 +46,9 @@ ul.rules{margin:6px 0;padding-left:20px;font-size:14px;line-height:1.5}
 
 <div class="bar">
   <button class="btn" id="addBtn">➕ Add a place</button>
+  <button class="btn" id="hereBtn">📍 I'm here</button>
+  <button class="btn secondary" id="demoBtn">▶ Simulate: I'm at The Plaza Doha</button>
+  <label class="toggleWrap"><input type="checkbox" id="promptToggle"> Location prompts</label>
   <button class="btn secondary" id="guideBtn">📋 Contribution rules</button>
   <button class="btn secondary" id="exportBtn">⬇ Export my contributions</button>
   <label class="btn secondary" style="margin:0;cursor:pointer">⬆ Import<input type="file" id="importFile" accept="application/json" style="display:none"></label>
@@ -67,7 +72,7 @@ ul.rules{margin:6px 0;padding-left:20px;font-size:14px;line-height:1.5}
     <li>Women’s facilities: only report what is signposted/public — no photos inside prayer or nursing rooms, ever.</li>
     <li>Wrong info? Use “Report incorrect info” on the place — reports queue for moderation.</li>
   </ul>
-  <p class="hint"><b>Prototype honesty:</b> contributions are saved only in this browser (localStorage). There is no server, no account, and photos are previewed locally, not uploaded. Export JSON to keep/port your data to the future backend.</p>
+  <p class="hint"><b>Prototype honesty:</b> contributions are saved only in this browser (localStorage). There is no server, no account, and photos are previewed locally, not uploaded. Export JSON to keep/port your data to the future backend. <b>Location privacy:</b> in this prototype your location stays on this device and is never uploaded; only answers you submit are saved locally.</p>
 </div>
 
 <div class="panel" id="addPanel">
@@ -106,13 +111,14 @@ ul.rules{margin:6px 0;padding-left:20px;font-size:14px;line-height:1.5}
   </form>
 </div>
 
+<div id="checkinCard" role="dialog" aria-live="polite"></div>
 <div class="bar" id="chips"></div>
 <div class="bar"><input class="search" id="q" placeholder="Search name…"><span id="count"></span></div>
 <div class="gap"><b>The gap is the product:</b> OSM central Doha has <b>297 mosques</b> and <b>30 toilets</b>, but <b>0</b> baby-changing/nursing places and only <b>25</b> halal-tagged places. Community contributions below are how that layer gets built — structured, checked, dated.</div>
 <div id="map"></div>
 <div class="panel" id="detailPanel"></div>
 <div id="list"></div>
-<footer>Data © OpenStreetMap contributors, ODbL. “Halal-tagged” in OSM is <b>not</b> certification — always verify certifier, certificate and date. Community places are user-submitted; check their trust badge before relying on them. Prototype: contributions persist in localStorage only, no backend yet.</footer>
+<footer>Data © OpenStreetMap contributors, ODbL. “Halal-tagged” in OSM is <b>not</b> certification — always verify certifier, certificate and date. Community places are user-submitted; check their trust badge before relying on them. Prototype: contributions and check-in answers persist in localStorage only; location stays on-device and is never uploaded. No backend yet.</footer>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
@@ -138,9 +144,32 @@ function saveJSON(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 let contributions=loadJSON(LS_KEY,[]);
 let myConfirmations=loadJSON(LS_CONF,{}); // id -> true (this browser confirmed)
 let reports=loadJSON(LS_REP,[]);
+const LS_CHECK="noor_checkins_v1", LS_PREF="noor_prompt_prefs_v1";
+let checkins=loadJSON(LS_CHECK,[]); // {id,placeKey,placeName,cat,lat,lon,answers:{amenity:yes/no/unsure},at}
+let promptPrefs=Object.assign({enabled:true,snoozed:{},never:{},lastPrompt:0},loadJSON(LS_PREF,{}));
+const MICRO={
+ halal_food:[["Certificate/logo seen on site","Did you see a halal certificate or logo?"],["No alcohol served","Is it alcohol-free?"],["Family seating","Is there family seating?"],["High chairs","Are high chairs available?"],["Baby change","Is there a baby-change table?"]],
+ mosque:[["Women's prayer area","Is there a women's prayer area?"],["Wudu facilities","Are wudu facilities available?"],["Women's wudu area","Is there a women's wudu area?"],["Toilets","Are toilets available?"],["Baby change","Is there a baby-change table?"]],
+ toilets:[["Baby-change table","Is there a baby-change table?"],["Family toilet room","Is there a family toilet room?"],["Accessible toilet","Is there an accessible toilet?"],["Clean / well maintained","Is it clean and well maintained?"],["Stroller fits inside","Does a stroller fit inside?"]],
+ nursing:[["Lockable door","Does the door lock?"],["Comfortable chair","Is there a comfortable chair?"],["Sink","Is there a sink?"],["Baby-change table","Is there a baby-change table?"],["Stroller access","Can a stroller get in easily?"]],
+ kids_play:[["Shaded","Is the play area shaded?"],["Fenced / enclosed","Is it fenced or enclosed?"],["Toddler area (under 3)","Is there a toddler area (under 3)?"],["Toilets nearby","Are toilets nearby?"],["Baby change nearby","Is baby change nearby?"]],
+ halal_groceries:[["Halal butcher counter","Is there a halal butcher counter?"],["Certificate/logo seen on site","Did you see a halal certificate or logo?"],["Baby food / nappies","Do they sell baby food or nappies?"],["Prayer space nearby","Is there a prayer space nearby?"],["Parking","Is parking available?"]],
+ family_hotel:[["Halal breakfast","Is halal breakfast available?"],["Prayer mat / qibla in room","Is there a prayer mat or qibla marker in the room?"],["Alcohol-free property","Is the property alcohol-free?"],["Kids club","Is there a kids club?"],["Baby cot available","Can you get a baby cot?"]]
+};
 function statusOf(c){return c.confirmations>=2?"confirmed":"pending"}
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
 
+function savePrefs(){saveJSON(LS_PREF,promptPrefs)}
+function placeKeyFor(x){return x.community?("community:"+x.community.id):x.osm?("osm:"+x.osm):("geo:"+x.lat.toFixed(4)+","+x.lon.toFixed(4))}
+function checkinSummary(key){
+ const rows=checkins.filter(c=>c.placeKey===key); if(!rows.length)return "";
+ const agg={}; rows.forEach(r=>Object.entries(r.answers||{}).forEach(([a,v])=>{agg[a]=agg[a]||{yes:0,no:0,last:""}; if(v==="yes")agg[a].yes++; if(v==="no")agg[a].no++; if(r.at>agg[a].last)agg[a].last=r.at}));
+ const lines=Object.entries(agg).filter(([,v])=>v.yes||v.no).map(([a,v])=>{
+   const d=new Date(v.last); const when=d.toLocaleDateString("en-GB",{month:"short",year:"numeric"});
+   return "👨‍👩‍👧 "+v.yes+" famil"+(v.yes===1?"y":"ies")+" confirmed "+esc(a.toLowerCase())+(v.no?" · "+v.no+" said no":"")+", last "+when;
+ });
+ return lines.length?'<div class="detail-amen"><b>Community check-ins</b><br>'+lines.join("<br>")+"</div>":"";
+}
 const map=L.map("map").setView([25.2854,51.5310],12);
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap contributors",maxZoom:19}).addTo(map);
 let layer=L.layerGroup().addTo(map);
@@ -179,7 +208,7 @@ function showCommunityDetail(c){
     +'<div class="detail-amen">'+(c.amenities&&c.amenities.length?"✔ "+c.amenities.map(esc).join("<br>✔ "):"No amenities ticked.")
     +(c.hours?"<br>🕐 "+esc(c.hours):"")+halalLine
     +"<br><small>Added "+esc(c.created||"")+(c.contributor?" by "+esc(c.contributor):"")+" · "+c.confirmations+" confirmation(s)</small></div>"
-    +'<div class="row"><button class="btn" id="confirmBtn" '+(myConfirmations[c.id]?"disabled":"")+">"+(myConfirmations[c.id]?"✓ You confirmed this":"✔ Confirm this place")+"</button>"
+    +checkinSummary(placeKeyFor({community:c}))+'<div class="row"><button class="btn" id="confirmBtn" '+(myConfirmations[c.id]?"disabled":"")+">"+(myConfirmations[c.id]?"✓ You confirmed this":"✔ Confirm this place")+"</button>"
     +'<button class="btn warn" id="reportBtn">⚠ Report incorrect info</button>'
     +'<button class="btn secondary" id="closeDetail">Close</button></div>'
     +'<p class="hint">Confirm only if you have visited and the details are right. 2+ confirmations = Community-confirmed. Verified needs photo evidence + moderator.</p>';
@@ -208,7 +237,7 @@ function render(){
     shown++;const t=TAXONOMY[catKey];
     const tags=Object.entries(p.tags).map(([k,v])=>esc(k)+": "+esc(v)).join("<br>");
     const m=L.circleMarker([p.lat,p.lon],{radius:7,color:t.color,fillColor:t.color,fillOpacity:.85})
-      .bindPopup("<b>"+esc(p.name)+'</b><br><span class="badge b-osm">OpenStreetMap</span><br>'+t.label+(tags?"<br>"+tags:"")+'<br><a target="_blank" href="https://www.openstreetmap.org/'+p.osm+'">View on OpenStreetMap</a><br><small>Verify halal certification &amp; amenities on site.</small>');
+      .bindPopup("<b>"+esc(p.name)+'</b><br><span class="badge b-osm">OpenStreetMap</span><br>'+t.label+(tags?"<br>"+tags:"")+checkinSummary(placeKeyFor(p))+'<br><a target="_blank" href="https://www.openstreetmap.org/'+p.osm+'">View on OpenStreetMap</a><br><small>Verify halal certification &amp; amenities on site.</small>');
     layer.addLayer(m);
     listRows.push({label:t.label,name:p.name,extra:(p.tags["diet:halal"]?" · diet:halal="+p.tags["diet:halal"]:"")+(p.tags.opening_hours?" · "+p.tags.opening_hours:""),lat:p.lat,lon:p.lon,marker:m});
   });
@@ -293,8 +322,8 @@ document.getElementById("addForm").addEventListener("submit",e=>{
 });
 // ---- Export / import ----
 document.getElementById("exportBtn").onclick=()=>{
-  const blob=new Blob([JSON.stringify({exported:new Date().toISOString(),contributions,confirmations:myConfirmations,reports},null,2)],{type:"application/json"});
-  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="baraka-contributions.json";a.click();URL.revokeObjectURL(a.href);
+  const blob=new Blob([JSON.stringify({exported:new Date().toISOString(),contributions,confirmations:myConfirmations,reports,checkins},null,2)],{type:"application/json"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="noor-contributions.json";a.click();URL.revokeObjectURL(a.href);
 };
 document.getElementById("importFile").addEventListener("change",e=>{
   const f=e.target.files[0];if(!f)return;
@@ -307,10 +336,132 @@ document.getElementById("importFile").addEventListener("change",e=>{
           contributions.push(Object.assign({confirmations:0,amenities:[]},c));added++;
         }
       });
-      saveJSON(LS_KEY,contributions);render();
+      saveJSON(LS_KEY,contributions);
+      if(Array.isArray(data.checkins)){data.checkins.forEach(c=>{if(c&&c.placeKey&&c.answers&&!checkins.some(x=>x.id===c.id))checkins.push(c)});saveJSON(LS_CHECK,checkins)}
+      render();
       alert("Imported "+added+" contribution(s). Invalid/duplicate rows skipped.");
     }catch(err){alert("Import failed: not a valid Noor contributions JSON file.")}
   });
 });
+
+// ---- Location-triggered micro-questionnaire ----
+let watchId=null, checkinState=null;
+const card=document.getElementById("checkinCard");
+const promptToggle=document.getElementById("promptToggle");
+promptToggle.checked=promptPrefs.enabled!==false;
+promptToggle.onchange=()=>{promptPrefs.enabled=promptToggle.checked;savePrefs();if(promptPrefs.enabled)startWatch();else stopWatch();};
+function distM(a,b,c,d){const R=6371000,x=(c-a)*Math.PI/180,y=(d-b)*Math.PI/180;const h=Math.sin(x/2)**2+Math.cos(a*Math.PI/180)*Math.cos(c*Math.PI/180)*Math.sin(y/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+function nearestPlace(lat,lon){
+ let best=null;
+ POIS.forEach(p=>{const cat=Object.keys(TAXONOMY).find(k=>TAXONOMY[k].osmCats.includes(p.cat));if(!cat)return;const d=distM(lat,lon,p.lat,p.lon);if(!best||d<best.d)best={d,name:p.name,cat,lat:p.lat,lon:p.lon,osm:p.osm}});
+ allCommunity().forEach(c=>{const d=distM(lat,lon,c.lat,c.lon);if(!best||d<best.d)best={d,name:c.name,cat:c.cat,lat:c.lat,lon:c.lon,community:c}});
+ return best&&best.d<=150?best:null;
+}
+function canPrompt(key,force){
+ if(!force&&!promptPrefs.enabled)return false;
+ if(promptPrefs.never[key])return false;
+ if(!force&&promptPrefs.snoozed[key]&&Date.now()<promptPrefs.snoozed[key])return false;
+ const today=new Date().toDateString();
+ if(!force&&checkins.some(c=>c.placeKey===key&&new Date(c.at).toDateString()===today))return false;
+ if(!force&&Date.now()-(promptPrefs.lastPrompt||0)<2*60*60*1000)return false; // global 2h cooldown
+ return true;
+}
+function closeCard(){card.classList.remove("open");card.innerHTML="";checkinState=null}
+function snooze(key,never){
+ if(never)promptPrefs.never[key]=true;else promptPrefs.snoozed[key]=Date.now()+24*60*60*1000;
+ savePrefs();closeCard();
+}
+function promptAt(lat,lon,force,demoPlace){
+ const found=demoPlace||nearestPlace(lat,lon);
+ const place=found||{name:"",cat:"",lat,lon,unknown:true};
+ const key=placeKeyFor(place);
+ if(!canPrompt(key,force))return false;
+ promptPrefs.lastPrompt=Date.now();savePrefs();
+ checkinState={place,key,lat,lon,idx:0,answers:{},force:!!force};
+ if(place.unknown)renderUnknownIntro();else renderCheckinIntro();
+ return true;
+}
+function skipButtons(key){
+ return '<div class="row"><button class="btn secondary" id="ckNotNow">Not now</button><button class="btn secondary" id="ckNever">Don\'t ask here again</button></div><p class="hint">Location stays on this device in the prototype — never uploaded. Max 1 prompt per place per day.</p>';
+}
+function wireSkip(key){
+ document.getElementById("ckNotNow").onclick=()=>snooze(key,false);
+ document.getElementById("ckNever").onclick=()=>snooze(key,true);
+}
+function renderCheckinIntro(){
+ const st=checkinState,t=TAXONOMY[st.place.cat];
+ card.innerHTML='<h2>📍 You\'re at/near '+esc(st.place.name)+'</h2><p>'+t.label+' · 30 seconds to help other families?</p><p class="hint">Answer only what you can see. “Not sure” is a good answer.</p><div class="row"><button class="btn" id="ckStart">Start · 5 questions</button></div>'+skipButtons(st.key);
+ card.classList.add("open");wireSkip(st.key);
+ document.getElementById("ckStart").onclick=renderQuestion;
+}
+function renderUnknownIntro(){
+ const st=checkinState;
+ card.innerHTML='<h2>📍 What is this place?</h2><p class="hint">It is not logged in Noor yet. 30 seconds to help other families?</p>'
+ +'<label>Place name *</label><input id="ckName" value="'+esc(st.place.name||"")+'" placeholder="e.g. Parent room, Mall of Qatar">'
+ +'<label>Category *</label><select id="ckCat">'+Object.entries(TAXONOMY).map(([k,v])=>'<option value="'+k+'"'+(k===st.place.cat?' selected':'')+'>'+v.label+'</option>').join("")+'</select>'
+ +'<div class="err" id="ckErr"></div><div class="row"><button class="btn" id="ckStart">Continue</button></div>'+skipButtons(st.key);
+ card.classList.add("open");wireSkip(st.key);
+ document.getElementById("ckStart").onclick=()=>{
+   const name=document.getElementById("ckName").value.trim();
+   if(!name){document.getElementById("ckErr").textContent="Please add the place name.";return}
+   st.place.name=name;st.place.cat=document.getElementById("ckCat").value;renderQuestion();
+ };
+}
+function renderQuestion(){
+ const st=checkinState,qs=MICRO[st.place.cat];
+ if(st.idx>=qs.length)return finishCheckin();
+ const [amenity,q]=qs[st.idx];
+ card.innerHTML='<div class="dots">'+qs.map((_,i)=>i<st.idx?"●":i===st.idx?"◉":"○").join("")+'</div>'
+ +'<p class="hint">'+esc(st.place.name)+' · question '+(st.idx+1)+' of '+qs.length+'</p>'
+ +'<div class="microQ">'+esc(q)+'</div>'
+ +'<div class="answerRow"><button class="btn" data-a="yes">✓ Yes</button><button class="btn secondary" data-a="no">✕ No</button><button class="btn secondary" data-a="unsure">? Not sure</button></div>'
+ +'<div class="row">'+(st.idx?'<button class="btn secondary" id="ckBack">← Back</button>':"")+'<button class="btn secondary" id="ckNotNow">Not now</button></div>';
+ card.classList.add("open");
+ card.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>{st.answers[amenity]=b.dataset.a;st.idx++;renderQuestion()});
+ const back=document.getElementById("ckBack");if(back)back.onclick=()=>{st.idx--;renderQuestion()};
+ document.getElementById("ckNotNow").onclick=()=>snooze(st.key,false);
+}
+function finishCheckin(){
+ const st=checkinState;let place=st.place;
+ if(place.unknown){
+   const existing=contributions.find(x=>x.name.toLowerCase()===place.name.toLowerCase()&&distM(st.lat,st.lon,x.lat,x.lon)<=150);
+   if(existing){Object.entries(st.answers).forEach(([a,v])=>{if(v==="yes"&&!existing.amenities.includes(a))existing.amenities.push(a)});saveJSON(LS_KEY,contributions);place={name:existing.name,cat:existing.cat,lat:existing.lat,lon:existing.lon,community:existing};st.key=placeKeyFor(place);}
+   else{
+   const c={id:"c"+Date.now(),name:place.name,nameAr:"",cat:place.cat,lat:+st.lat.toFixed(6),lon:+st.lon.toFixed(6),
+     amenities:Object.entries(st.answers).filter(([,v])=>v==="yes").map(([a])=>a),hours:"",contributor:"Check-in",
+     certifier:"",certSeen:false,hasPhoto:false,confirmations:1,created:new Date().toISOString().slice(0,10)};
+   contributions.push(c);saveJSON(LS_KEY,contributions);place={name:c.name,cat:c.cat,lat:c.lat,lon:c.lon,community:c};st.key=placeKeyFor(place);}
+ }else if(place.community&&!place.community.example){
+   const c=contributions.find(x=>x.id===place.community.id);
+   if(c){Object.entries(st.answers).forEach(([a,v])=>{if(v==="yes"&&!c.amenities.includes(a))c.amenities.push(a)});
+     if(!myConfirmations[c.id]){myConfirmations[c.id]=true;saveJSON(LS_CONF,myConfirmations);c.confirmations=(c.confirmations||0)+1}
+     saveJSON(LS_KEY,contributions);place.community=c;}
+ }
+ checkins.push({id:"k"+Date.now(),placeKey:st.key,placeName:place.name,cat:place.cat,lat:place.lat,lon:place.lon,answers:st.answers,at:new Date().toISOString()});
+ saveJSON(LS_CHECK,checkins);render();
+ card.innerHTML='<h2>🤲 Shukran!</h2><p>Your answers now help other families at <b>'+esc(place.name)+'</b>.</p>'+checkinSummary(st.key)
+ +'<div class="row"><button class="btn" id="ckDone">Done</button></div><p class="hint">Saved on this device only in the prototype. Export JSON includes your check-in answers.</p>';
+ document.getElementById("ckDone").onclick=closeCard;
+}
+function locateAndPrompt(force){
+ if(!navigator.geolocation){alert("Geolocation is not available in this browser. Try the Plaza demo button.");return}
+ navigator.geolocation.getCurrentPosition(pos=>{
+   const lat=pos.coords.latitude,lon=pos.coords.longitude;
+   map.setView([lat,lon],16);
+   if(!promptAt(lat,lon,force))alert("No prompt right now — prompts are off, snoozed for this place, already answered today, or in the 2-hour cooldown. The Plaza demo always works.");
+ },()=>alert("Could not get your location (permission denied or unavailable). You can still use the Plaza demo."),{timeout:10000});
+}
+function startWatch(){
+ if(watchId!==null||!navigator.geolocation)return;
+ watchId=navigator.geolocation.watchPosition(pos=>{promptAt(pos.coords.latitude,pos.coords.longitude,false)},()=>{},{timeout:15000,maximumAge:60000});
+}
+function stopWatch(){if(watchId!==null){navigator.geolocation.clearWatch(watchId);watchId=null}}
+document.getElementById("hereBtn").onclick=()=>locateAndPrompt(true);
+document.getElementById("demoBtn").onclick=()=>{
+ const lat=25.2748,lon=51.5325;map.setView([lat,lon],16);
+ promptAt(lat,lon,true,{name:"The Plaza Doha",cat:"family_hotel",lat,lon,unknown:true,demo:true});
+};
+if(promptPrefs.enabled)startWatch();
+
 render();
 </script></body></html>
